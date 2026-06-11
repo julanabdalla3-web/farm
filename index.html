@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icon.png">
+ <link rel="manifest" href="manifest.json">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moat Farm</title>
+<style>
+  :root{
+    --soil:#6b4a2b; --soil-dark:#553a22; --soil-line:#7d5836;
+    --grass:#5ba64e; --grass-dark:#3e7b3a;
+    --water:#46b0d8; --water-dark:#2b8cba; --water-light:#bfeaf6;
+    --panel:#fffdf5; --panel-edge:#e7dcc2; --ink:#3b2f22; --ink-soft:#7a6a55;
+    --gold:#f4b83e; --gold-dark:#d99a1c;
+    --t1:#f2c14e; --t2:#ef8354; --t3:#9b5de5; --t4:#4895ef; --t5:#ff6fb5;
+    --ok:#5ba64e; --ok-dark:#3e7b3a; --no:#cf6a4a;
+    --radius:16px;
+    --font: "Fredoka","Baloo 2","Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--font); color:var(--ink);
+    background:
+      radial-gradient(1200px 500px at 50% -10%, #cdeffb 0%, #bfe6f6 35%, transparent 70%),
+      linear-gradient(#dff3d6 0%, #cdeac0 38%, #bfe2b2 100%);
+    min-height:100vh; padding:14px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px; margin:0 auto;}
+
+  /* top bar */
+  .topbar{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    background:var(--panel); border:2px solid var(--panel-edge);
+    border-radius:var(--radius); padding:12px 16px; margin-bottom:14px;
+    box-shadow:0 6px 0 rgba(0,0,0,.06);
+  }
+  .logo{display:flex; align-items:center; gap:10px;}
+  .logo .mark{font-size:30px; filter:drop-shadow(0 2px 0 rgba(0,0,0,.15));}
+  .logo h1{font-size:22px; margin:0; letter-spacing:.3px; font-weight:700;}
+  .logo small{display:block; font-size:11px; color:var(--ink-soft); font-weight:600; letter-spacing:.4px;}
+  .stats{display:flex; gap:10px; margin-left:auto; flex-wrap:wrap;}
+  .stat{
+    background:#fff6dd; border:2px solid #f0deac; border-radius:12px;
+    padding:7px 14px; font-weight:700; display:flex; align-items:center; gap:7px; font-size:15px;
+  }
+  .stat .ico{font-size:18px;}
+  .stat.coins{background:#fff2c9; border-color:#f0cf7a;}
+  .ghost-btn{
+    background:#fff; border:2px solid var(--panel-edge); color:var(--ink-soft);
+    border-radius:11px; padding:7px 12px; font-family:var(--font); font-weight:700;
+    font-size:13px; cursor:pointer;
+  }
+  .ghost-btn:hover{background:#faf4e3;}
+
+  .layout{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:14px;}
+  @media (max-width:860px){ .layout{grid-template-columns:1fr;} }
+
+  .card{
+    background:var(--panel); border:2px solid var(--panel-edge);
+    border-radius:var(--radius); padding:14px; box-shadow:0 6px 0 rgba(0,0,0,.06);
+  }
+  .card h2{margin:0 0 10px; font-size:15px; letter-spacing:.3px; display:flex; align-items:center; gap:8px;}
+
+  /* the farm */
+  .farm-wrap{
+    position:relative; border-radius:20px; padding:18px;
+    background:
+      linear-gradient(135deg, var(--water-light) 0%, var(--water) 30%, var(--water-dark) 100%);
+    background-size:200% 200%;
+    animation:shimmer 9s ease-in-out infinite;
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.35), inset 0 6px 18px rgba(0,0,0,.18);
+    overflow:hidden;
+  }
+  @keyframes shimmer{0%{background-position:0% 50%;}50%{background-position:100% 50%;}100%{background-position:0% 50%;}}
+  .farm-wrap::before, .farm-wrap::after{
+    content:""; position:absolute; width:140%; height:30px; left:-20%;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+    opacity:.4;
+  }
+  .farm-wrap::before{top:30%; transform:rotate(-3deg);}
+  .farm-wrap::after{top:64%; transform:rotate(2deg);}
+  .lily{position:absolute; font-size:22px; opacity:.9; z-index:2; pointer-events:none; filter:drop-shadow(0 2px 1px rgba(0,0,0,.2));}
+  .lily.tl{top:4px;left:6px;} .lily.tr{top:4px;right:6px;}
+  .lily.bl{bottom:4px;left:6px;} .lily.br{bottom:4px;right:6px;}
+
+  .grid{
+    position:relative; z-index:1;
+    display:grid; grid-template-columns:repeat(12,1fr); gap:3px;
+    background:var(--soil-dark); padding:6px; border-radius:10px;
+    box-shadow:inset 0 0 0 3px #4a3320, 0 4px 0 rgba(0,0,0,.25);
+  }
+  .cell{
+    position:relative; aspect-ratio:1/1; border-radius:5px; cursor:pointer;
+    background:
+      repeating-linear-gradient(0deg, var(--soil) 0 4px, var(--soil-line) 4px 5px),
+      var(--soil);
+    box-shadow:inset 0 -3px 4px rgba(0,0,0,.25), inset 0 2px 2px rgba(255,255,255,.06);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+    transition:transform .08s ease, box-shadow .08s ease;
+    user-select:none; font-size:clamp(11px,2.4vw,20px); line-height:1;
+  }
+  .cell:hover{transform:translateY(-2px); box-shadow:inset 0 -3px 4px rgba(0,0,0,.25), 0 4px 6px rgba(0,0,0,.2);}
+  .cell .crop{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition:transform .15s;}
+  .cell.growing .crop{opacity:.85; transform:scale(.82);}
+  .cell.ready{box-shadow:inset 0 0 0 2px var(--glow,#f4b83e), 0 0 10px var(--glow,#f4b83e);}
+  .cell.ready .crop{animation:bob .9s ease-in-out infinite; transform:scale(1.05);}
+  @keyframes bob{0%,100%{transform:translateY(0) scale(1.05);}50%{transform:translateY(-3px) scale(1.12);}}
+  .cell .bar{position:absolute; left:3px; right:3px; bottom:3px; height:4px; border-radius:3px; background:rgba(0,0,0,.35); overflow:hidden;}
+  .cell .bar > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,#9be15d,#4caf50); border-radius:3px;}
+  .cell.ready .tag{position:absolute; top:2px; right:3px; font-size:9px; background:var(--gold); color:#5a3d00; font-weight:800; border-radius:6px; padding:0 4px; box-shadow:0 1px 0 rgba(0,0,0,.2);}
+
+  .farm-foot{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+  .act{
+    flex:1 1 auto; min-width:120px; border:none; border-radius:13px; padding:11px 10px;
+    font-family:var(--font); font-weight:800; font-size:14px; cursor:pointer; color:#fff;
+    box-shadow:0 4px 0 rgba(0,0,0,.22); transition:transform .06s, box-shadow .06s;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+  }
+  .act:active{transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.22);}
+  .act.plant{background:linear-gradient(var(--grass),var(--grass-dark));}
+  .act.harvest{background:linear-gradient(#e7a93b,var(--gold-dark));}
+  .act.sell{background:linear-gradient(#5fb0e0,#2b8cba);}
+
+  .selbar{
+    display:flex; align-items:center; gap:10px; background:#f6efdc;
+    border:2px dashed #e0cf9f; border-radius:12px; padding:8px 12px; margin-top:12px;
+  }
+  .selbar .seedface{font-size:24px;}
+  .selbar .meta{font-size:12px; color:var(--ink-soft); line-height:1.35;}
+  .selbar .meta b{color:var(--ink); font-size:13px;}
+
+  /* tabs + shop */
+  .tabs{display:flex; gap:6px; margin-bottom:10px;}
+  .tab{
+    flex:1; border:2px solid var(--panel-edge); background:#faf4e3; color:var(--ink-soft);
+    border-radius:11px; padding:9px 6px; font-family:var(--font); font-weight:800; font-size:13px; cursor:pointer;
+  }
+  .tab.on{background:var(--grass); color:#fff; border-color:var(--grass-dark); box-shadow:0 3px 0 var(--grass-dark);}
+  .panel-scroll{max-height:430px; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:8px;}
+  .panel-scroll::-webkit-scrollbar{width:9px;}
+  .panel-scroll::-webkit-scrollbar-thumb{background:#e0cf9f; border-radius:6px;}
+
+  .row{
+    display:flex; align-items:center; gap:10px; background:#fffdf5;
+    border:2px solid #efe6cf; border-radius:12px; padding:8px 10px;
+  }
+  .row.locked{opacity:.55;}
+  .row .face{font-size:24px; width:30px; text-align:center; flex:0 0 auto;}
+  .row .info{flex:1; min-width:0;}
+  .row .name{font-weight:800; font-size:13px;}
+  .row .sub{font-size:11px; color:var(--ink-soft); margin-top:1px;}
+  .row .sub .pill{display:inline-block; background:#f1e8d0; border-radius:6px; padding:0 5px; margin-right:4px; font-weight:700;}
+  .buy{
+    border:none; border-radius:10px; padding:8px 12px; font-family:var(--font); font-weight:800;
+    font-size:12px; cursor:pointer; color:#fff; white-space:nowrap; flex:0 0 auto;
+    background:linear-gradient(var(--gold),var(--gold-dark)); box-shadow:0 3px 0 rgba(0,0,0,.18);
+  }
+  .buy:active{transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.18);}
+  .buy:disabled{background:#cdbf9e; box-shadow:none; cursor:not-allowed;}
+  .buy.owned{background:var(--grass); }
+  .buy.sub{background:linear-gradient(#5fb0e0,#2b8cba);}
+
+  .invgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(58px,1fr)); gap:7px;}
+  .invcell{
+    background:#fffdf5; border:2px solid #efe6cf; border-radius:11px; padding:6px 3px;
+    text-align:center; cursor:pointer; transition:transform .07s;
+  }
+  .invcell:hover{transform:translateY(-2px);}
+  .invcell.on{border-color:var(--grass); background:#eef8e9; box-shadow:0 0 0 2px var(--grass) inset;}
+  .invcell .f{font-size:22px;}
+  .invcell .n{font-size:9.5px; font-weight:700; color:var(--ink-soft); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .invcell .c{font-size:12px; font-weight:800;}
+  .empty-note{font-size:12px; color:var(--ink-soft); text-align:center; padding:14px;}
+
+  .decostrip{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;}
+  .deco{font-size:22px; background:#f3f9ef; border:2px solid #d9ecd0; border-radius:10px; padding:4px 7px;}
+
+  /* minecraft-style crate inventory */
+  .crate{display:grid; grid-template-columns:repeat(auto-fill,minmax(56px,1fr)); gap:7px;}
+  .slot{
+    position:relative; aspect-ratio:1/1; border-radius:8px; cursor:pointer;
+    background:#ead9b6;
+    border:3px solid; border-color:#fff7e6 #b89a63 #b89a63 #fff7e6;
+    box-shadow:inset 0 0 0 1px #d8c69a, inset 0 -3px 5px rgba(0,0,0,.12);
+    display:flex; align-items:center; justify-content:center;
+    font-size:26px; line-height:1; transition:transform .07s, filter .07s;
+  }
+  .slot:hover{transform:translateY(-2px); filter:brightness(1.05);}
+  .slot:active{transform:translateY(0);}
+  .slot .item{filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));}
+  .slot .qty{
+    position:absolute; right:3px; bottom:0px; font-size:14px; font-weight:800; color:#fff;
+    text-shadow:1.4px 1.4px 0 #2a1d0e,-1.4px 1.4px 0 #2a1d0e,1.4px -1.4px 0 #2a1d0e,-1.4px -1.4px 0 #2a1d0e;
+  }
+  .slot .px{
+    position:absolute; left:3px; top:2px; font-size:9px; font-weight:800; color:#2f7a2c;
+    text-shadow:0 1px 0 rgba(255,255,255,.6);
+  }
+  .slot.blank{background:#e2d2af; border-color:#efe0c0 #c4ac7e #c4ac7e #efe0c0; cursor:default; opacity:.55;}
+  .slot.blank:hover{transform:none; filter:none;}
+  .crate-hint{font-size:11px; color:var(--ink-soft); margin-top:8px;}
+
+  /* toast */
+  .toast-wrap{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:50; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none;}
+  .toast{
+    background:var(--ink); color:#fff; font-weight:700; font-size:13px; padding:9px 16px;
+    border-radius:12px; box-shadow:0 6px 16px rgba(0,0,0,.3); animation:pop .25s ease, fade .3s ease 1.7s forwards;
+  }
+  .toast.good{background:var(--grass-dark);}
+  .toast.bad{background:var(--no);}
+  .toast.gold{background:var(--gold-dark);}
+  @keyframes pop{from{transform:translateY(12px) scale(.95); opacity:0;}to{transform:none; opacity:1;}}
+  @keyframes fade{to{opacity:0; transform:translateY(-6px);}}
+
+  .boostbar{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .boostchip{font-size:11px; font-weight:800; background:#eaf4ff; border:2px solid #bcdcff; color:#2563a8; border-radius:9px; padding:3px 8px;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="logo">
+      <span class="mark">🌾</span>
+      <div>
+        <h1>Moat Farm</h1>
+        <small>plant • grow • harvest • get rich</small>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat coins"><span class="ico">🪙</span><span id="money">0</span></div>
+      <div class="stat"><span class="ico">📦</span><span id="cropCount">0</span> crops</div>
+      <div class="stat"><span class="ico">📈</span><span id="earned">0</span> earned</div>
+      <button class="ghost-btn" id="resetBtn">Reset farm</button>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- FARM -->
+    <div class="card">
+      <h2>🚜 Your Field <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">— click dirt to plant, click a glowing crop to pick it</span></h2>
+      <div class="farm-wrap">
+        <span class="lily tl">🪷</span><span class="lily tr">🦆</span>
+        <span class="lily bl">🐟</span><span class="lily br">🪷</span>
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <div class="selbar">
+        <span class="seedface" id="selFace">🌾</span>
+        <div class="meta">
+          <b id="selName">Wheat</b> — you own <b id="selCount">144</b> seeds<br>
+          <span id="selDetail">grows in 5s • sells for 🪙2 each</span>
+        </div>
+      </div>
+
+      <div class="farm-foot">
+        <button class="act plant" id="plantAll">🌱 Plant all</button>
+        <button class="act harvest" id="harvestAll">🧺 Harvest all</button>
+        <button class="act sell" id="sellAll">💰 Sell all</button>
+      </div>
+      <div class="boostbar" id="boostBar"></div>
+    </div>
+
+    <!-- SHOP + INVENTORY -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="card">
+        <h2>🛒 Shop</h2>
+        <div class="tabs">
+          <button class="tab on" data-tab="seeds">🌱 Seeds</button>
+          <button class="tab" data-tab="upgrades">⚙️ Upgrades</button>
+          <button class="tab" data-tab="goodies">✨ Goodies</button>
+        </div>
+        <div class="panel-scroll" id="shopBody"></div>
+      </div>
+
+      <div class="card">
+        <h2>🧺 Harvest Crate <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">— tap a crop to sell just that one</span></h2>
+        <div class="crate" id="crate"></div>
+        <div class="crate-hint" id="crateHint"></div>
+      </div>
+
+      <div class="card">
+        <h2>🎒 Seed Bag <span style="font-weight:600;color:var(--ink-soft);font-size:12px;">— tap a seed to plant it</span></h2>
+        <div class="invgrid" id="seedBag"></div>
+        <h2 style="margin-top:14px;">🏡 Farm Decor</h2>
+        <div class="decostrip" id="decoStrip"><span class="empty-note">No decorations yet — check the Goodies tab.</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+(function(){
+  "use strict";
+  const GRID = 12, CELLS = GRID*GRID;
+
+  /* ---------- CROP DATA: 30 seeds, 5 tiers. pricier pack = bigger sell ---------- */
+  // id, name, emoji, cost(pack), size(seeds/pack), grow(sec), sell(each), y(yield), t(tier)
+  const CROPS = [
+    // Tier 1 — starter cheapies
+    {id:"wheat",      name:"Wheat",       e:"🌾", cost:20,   size:25, grow:5,  sell:2,   y:1, t:1},
+    {id:"carrot",     name:"Carrot",      e:"🥕", cost:30,   size:20, grow:6,  sell:3,   y:1, t:1},
+    {id:"potato",     name:"Potato",      e:"🥔", cost:45,   size:20, grow:7,  sell:4,   y:1, t:1},
+    {id:"lettuce",    name:"Lettuce",     e:"🥬", cost:75,   size:15, grow:7,  sell:6,   y:1, t:1},
+    {id:"corn",       name:"Corn",        e:"🌽", cost:60,   size:18, grow:8,  sell:5,   y:2, t:1},
+    {id:"tomato",     name:"Tomato",      e:"🍅", cost:90,   size:15, grow:9,  sell:7,   y:1, t:1},
+    // Tier 2
+    {id:"onion",      name:"Onion",       e:"🧅", cost:120,  size:15, grow:10, sell:9,   y:1, t:2},
+    {id:"strawberry", name:"Strawberry",  e:"🍓", cost:140,  size:15, grow:11, sell:10,  y:1, t:2},
+    {id:"pepper",     name:"Pepper",      e:"🌶️", cost:190,  size:12, grow:12, sell:13,  y:1, t:2},
+    {id:"pumpkin",    name:"Pumpkin",     e:"🎃", cost:200,  size:12, grow:14, sell:14,  y:2, t:2},
+    {id:"cucumber",   name:"Cucumber",    e:"🥒", cost:250,  size:12, grow:13, sell:17,  y:1, t:2},
+    {id:"watermelon", name:"Watermelon",  e:"🍉", cost:260,  size:12, grow:16, sell:18,  y:2, t:2},
+    // Tier 3
+    {id:"sunflower",  name:"Sunflower",   e:"🌻", cost:300,  size:10, grow:15, sell:20,  y:1, t:3},
+    {id:"eggplant",   name:"Eggplant",    e:"🍆", cost:330,  size:10, grow:17, sell:22,  y:1, t:3},
+    {id:"blueberry",  name:"Blueberry",   e:"🫐", cost:360,  size:10, grow:18, sell:24,  y:2, t:3},
+    {id:"grapes",     name:"Grapes",      e:"🍇", cost:460,  size:10, grow:20, sell:30,  y:2, t:3},
+    {id:"peach",      name:"Peach",       e:"🍑", cost:540,  size:9,  grow:22, sell:36,  y:1, t:3},
+    {id:"pineapple",  name:"Pineapple",   e:"🍍", cost:620,  size:8,  grow:24, sell:40,  y:2, t:3},
+    // Tier 4 — premium
+    {id:"coffee",     name:"Coffee",      e:"☕", cost:740,  size:8,  grow:26, sell:48,  y:1, t:4},
+    {id:"mango",      name:"Mango",       e:"🥭", cost:850,  size:8,  grow:28, sell:55,  y:1, t:4},
+    {id:"dragonfruit",name:"Dragonfruit", e:"🐉", cost:1000, size:8,  grow:30, sell:65,  y:1, t:4},
+    {id:"cocoa",      name:"Cocoa",       e:"🍫", cost:1100, size:6,  grow:32, sell:70,  y:1, t:4},
+    {id:"saffron",    name:"Saffron",     e:"🌸", cost:1500, size:6,  grow:38, sell:95,  y:1, t:4},
+    {id:"truffle",    name:"Truffle",     e:"🍄", cost:1600, size:6,  grow:40, sell:100, y:1, t:4},
+    // Tier 5 — exotic / magic
+    {id:"goldwheat",  name:"Golden Wheat",e:"🌟", cost:2500, size:6,  grow:45, sell:150, y:1, t:5},
+    {id:"crystal",    name:"Crystal Berry",e:"💎",cost:3400, size:5,  grow:50, sell:200, y:1, t:5},
+    {id:"starfruit",  name:"Star Fruit",  e:"⭐", cost:4500, size:5,  grow:55, sell:260, y:1, t:5},
+    {id:"moonflower", name:"Moonflower",  e:"🌙", cost:5600, size:4,  grow:60, sell:320, y:1, t:5},
+    {id:"phoenix",    name:"Phoenix Pepper",e:"🔥",cost:7400,size:4,  grow:70, sell:420, y:1, t:5},
+    {id:"rainbow",    name:"Rainbow Rose",e:"🌈", cost:10800,size:3,  grow:80, sell:600, y:1, t:5},
+  ];
+  const CROP = {}; CROPS.forEach(c=>CROP[c.id]=c);
+  const TIER_GLOW = {1:"#f2c14e",2:"#ef8354",3:"#9b5de5",4:"#4895ef",5:"#ff6fb5"};
+
+  /* ---------- UPGRADES ---------- */
+  const UP_FERT   = [150,400,900,1800,3500];   // +12% grow speed each
+  const UP_YIELD  = [200,500,1100,2200,4200];  // +20% yield each
+  const UP_MARKET = [250,600,1300,2600,5000];  // +15% sell each
+  const UP_SPRINK = [300,900,2400];            // +10% grow speed each
+  const ONE = { farmhand:2000, autoplant:3500, mastertrader:6000 };
+
+  /* ---------- GOODIES ---------- */
+  const DECOR = [ // one-time, small bonus + shows on farm
+    {id:"scarecrow", name:"Scarecrow",     e:"🐦‍⬛", cost:800,   note:"+5% harvest yield"},
+    {id:"gnome",     name:"Garden Gnome",  e:"🧙",   cost:600,   note:"+3% sell price"},
+    {id:"fountain",  name:"Fountain",      e:"⛲",   cost:1200,  note:"+5% grow speed"},
+    {id:"cat",       name:"Barn Cat",      e:"🐈",   cost:1400,  note:"+5% harvest yield"},
+    {id:"dog",       name:"Farm Dog",      e:"🐕",   cost:1500,  note:"digs up bonus coins"},
+    {id:"windmill",  name:"Windmill",      e:"🌬️",   cost:2500,  note:"+8% grow speed"},
+    {id:"statue",    name:"Golden Statue", e:"🏆",   cost:15000, note:"+2% to everything (flex!)"},
+  ];
+  const DECOR_M = {}; DECOR.forEach(d=>DECOR_M[d.id]=d);
+  const BOOST = [ // consumable, buy again any time
+    {id:"instant", name:"Instant Grow",  e:"⚡", cost:500, note:"finishes every planted crop right now"},
+    {id:"rain",    name:"Rain Dance",    e:"🌧️", cost:700, note:"cuts current grow time in half"},
+    {id:"luck",    name:"Lucky Charm",   e:"🍀", cost:600, note:"doubles your next Harvest all"},
+    {id:"double",  name:"Double Coins",  e:"💰", cost:900, note:"2x sell price for 30 seconds"},
+  ];
+
+  /* ---------- STATE ---------- */
+  let state;
+  function freshState(){
+    return {
+      money:0, sel:"wheat",
+      seeds:{wheat:144}, harvest:{},
+      cells:Array.from({length:CELLS},()=>({crop:null,start:0,end:0,dur:0,ready:false})),
+      up:{fert:0,yield:0,market:0,sprink:0,farmhand:false,autoplant:false,mastertrader:false},
+      decor:{}, boost:{doubleUntil:0,lucky:false}, dogTick:0,
+      earned:0
+    };
+  }
+
+  /* ---------- SAVE / LOAD ---------- */
+  const SAVE_KEY = "moatfarm-save-v1";
+  let saveTimer = null;
+  function save(){
+    if(typeof window.storage==="undefined") return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(()=>{
+      try{ window.storage.set(SAVE_KEY, JSON.stringify(state), false); }catch(e){}
+    },400);
+  }
+  async function load(){
+    if(typeof window.storage==="undefined") return false;
+    try{
+      const r = await window.storage.get(SAVE_KEY, false);
+      if(r && r.value){
+        const s = JSON.parse(r.value);
+        if(s && s.cells && s.cells.length===CELLS){ state = s;
+          // safety defaults for older saves
+          state.boost = state.boost||{doubleUntil:0,lucky:false};
+          state.decor = state.decor||{}; state.up=state.up||{};
+          return true;
+        }
+      }
+    }catch(e){}
+    return false;
+  }
+
+  /* ---------- MATH HELPERS ---------- */
+  function speedFactor(){
+    let f = 1 + 0.12*state.up.fert + 0.10*state.up.sprink;
+    if(state.decor.fountain) f += 0.05;
+    if(state.decor.windmill) f += 0.08;
+    if(state.decor.statue)   f += 0.02;
+    return f;
+  }
+  function yieldMult(){
+    let m = 1 + 0.20*state.up.yield;
+    if(state.decor.scarecrow) m += 0.05;
+    if(state.decor.cat)       m += 0.05;
+    if(state.decor.statue)    m += 0.02;
+    return m;
+  }
+  function sellMult(){
+    let m = 1 + 0.15*state.up.market;
+    if(state.decor.gnome)  m += 0.03;
+    if(state.decor.statue) m += 0.02;
+    if(Date.now() < state.boost.doubleUntil) m *= 2;
+    return m;
+  }
+  function growMs(cropId){ return Math.max(400, Math.round(CROP[cropId].grow*1000 / speedFactor())); }
+  function cropYield(cropId, lucky){
+    let v = Math.max(1, Math.floor(CROP[cropId].y * yieldMult()));
+    return lucky ? v*2 : v;
+  }
+  function sellValue(cropId){ return Math.floor(CROP[cropId].sell * sellMult()); }
+  function fmt(n){ return Math.floor(n).toLocaleString(); }
+
+  /* ---------- ACTIONS ---------- */
+  function plantCell(i, cropId){
+    const cell = state.cells[i];
+    if(cell.crop) return false;
+    if((state.seeds[cropId]||0) <= 0) return false;
+    state.seeds[cropId]--;
+    const now = Date.now(), d = growMs(cropId);
+    cell.crop = cropId; cell.start = now; cell.dur = d; cell.end = now + d; cell.ready = false;
+    return true;
+  }
+  function harvestCell(i, lucky){
+    const cell = state.cells[i];
+    if(!cell.crop || !cell.ready) return 0;
+    const cropId = cell.crop;
+    const amt = cropYield(cropId, lucky);
+    state.harvest[cropId] = (state.harvest[cropId]||0) + amt;
+    cell.crop=null; cell.ready=false; cell.start=0; cell.end=0; cell.dur=0;
+    if(state.up.mastertrader){ // auto-sell instantly
+      const money = amt * sellValue(cropId);
+      state.money += money; state.earned += money;
+      state.harvest[cropId] -= amt;
+      if(state.harvest[cropId] <= 0) delete state.harvest[cropId];
+    }
+    if(state.up.autoplant && (state.seeds[cropId]||0)>0){ plantCell(i, cropId); }
+    return amt;
+  }
+  function plantAll(){
+    const cropId = state.sel;
+    if((state.seeds[cropId]||0)<=0){ toast("No "+CROP[cropId].name+" seeds left to plant.","bad"); return; }
+    let n=0;
+    for(let i=0;i<CELLS && (state.seeds[cropId]||0)>0;i++){
+      if(!state.cells[i].crop){ if(plantCell(i,cropId)) n++; }
+    }
+    if(n>0){ toast("Planted "+n+" "+CROP[cropId].name+".","good"); } else { toast("Field is full!","bad"); }
+    refresh();
+  }
+  function harvestAll(){
+    let total=0, money=0;
+    const lucky = state.boost.lucky;
+    for(let i=0;i<CELLS;i++){
+      if(state.cells[i].ready){
+        const before = state.up.mastertrader ? state.money : 0;
+        const amt = harvestCell(i, lucky);
+        total += amt;
+        if(state.up.mastertrader) money += (state.money - before);
+      }
+    }
+    if(lucky && total>0) state.boost.lucky = false;
+    if(total===0){ toast("Nothing is ripe yet.","bad"); }
+    else if(state.up.mastertrader){ toast("Harvested & sold "+total+" crops for 🪙"+fmt(money)+(lucky?" (lucky 2x!)":""),"gold"); }
+    else { toast("Harvested "+total+" crops"+(lucky?" — lucky 2x!":"")+"!","good"); }
+    refresh();
+  }
+  function sellAll(){
+    let money=0, count=0;
+    for(const id in state.harvest){
+      const q = state.harvest[id]; if(q<=0) continue;
+      money += q * sellValue(id); count += q;
+    }
+    if(count===0){ toast("Your crate is empty — harvest something first.","bad"); return; }
+    state.money += money; state.earned += money; state.harvest = {};
+    toast("Sold "+count+" crops for 🪙"+fmt(money)+"!", "gold");
+    refresh();
+  }
+  function selectSeed(id){ state.sel=id; refresh(); }
+
+  /* ---------- BUYING ---------- */
+  function spend(n){ if(state.money>=n){ state.money-=n; return true; } toast("Not enough coins.","bad"); return false; }
+  function buySeed(id){
+    const c = CROP[id];
+    if(spend(c.cost)){
+      state.seeds[id]=(state.seeds[id]||0)+c.size;
+      toast("Bought "+c.size+" "+c.name+" seeds.","good"); refresh();
+    }
+  }
+  function buyUpgrade(key){
+    if(key==="fert"||key==="yield"||key==="market"||key==="sprink"){
+      const arr = key==="fert"?UP_FERT:key==="yield"?UP_YIELD:key==="market"?UP_MARKET:UP_SPRINK;
+      const lvl = state.up[key];
+      if(lvl>=arr.length){ toast("Already maxed out!","bad"); return; }
+      if(spend(arr[lvl])){ state.up[key]++; toast("Upgraded to level "+state.up[key]+"!","good"); refresh(); }
+    } else { // one-time
+      if(state.up[key]){ toast("You already own that.","bad"); return; }
+      if(spend(ONE[key])){ state.up[key]=true; toast("Unlocked!","good"); refresh(); }
+    }
+  }
+  function buyDecor(id){
+    if(state.decor[id]){ toast("Already on your farm.","bad"); return; }
+    if(spend(DECOR_M[id].cost)){ state.decor[id]=true; toast(DECOR_M[id].name+" placed!","good"); refresh(); }
+  }
+  function useBoost(id){
+    const b = BOOST.find(x=>x.id===id);
+    if(!spend(b.cost)) return;
+    const now = Date.now();
+    if(id==="instant"){
+      let n=0; for(const c of state.cells){ if(c.crop && !c.ready){ c.end=now; c.start=now-c.dur; c.ready=true; n++; } }
+      toast(n>0?("Zapped "+n+" crops ripe!"):"Nothing was growing.","gold");
+    } else if(id==="rain"){
+      let n=0; for(const c of state.cells){ if(c.crop && !c.ready){ const rem=c.end-now; if(rem>0){ c.end = now + rem/2; n++; } } }
+      toast(n>0?("Rain sped up "+n+" crops!"):"Nothing to water.","good");
+    } else if(id==="luck"){
+      state.boost.lucky=true; toast("Lucky Charm ready — next Harvest all is doubled!","good");
+    } else if(id==="double"){
+      state.boost.doubleUntil = now + 30000; toast("Double Coins active for 30s!","gold");
+    }
+    refresh();
+  }
+
+  /* ---------- RENDER ---------- */
+  let activeTab="seeds";
+  const $ = s=>document.querySelector(s);
+  const gridEl=$("#grid"), shopBody=$("#shopBody"), seedBag=$("#seedBag"), decoStrip=$("#decoStrip"), crateEl=$("#crate");
+
+  function buildGrid(){
+    let h="";
+    for(let i=0;i<CELLS;i++) h+='<div class="cell" data-i="'+i+'"></div>';
+    gridEl.innerHTML=h;
+  }
+  function paintGrid(){
+    const now=Date.now();
+    const nodes=gridEl.children;
+    for(let i=0;i<CELLS;i++){
+      const cell=state.cells[i], el=nodes[i];
+      if(!cell.crop){ el.className="cell"; el.style.removeProperty("--glow"); el.innerHTML=""; continue; }
+      const c=CROP[cell.crop];
+      if(!cell.ready && now>=cell.end) cell.ready=true;
+      if(cell.ready){
+        el.className="cell ready"; el.style.setProperty("--glow",TIER_GLOW[c.t]);
+        el.innerHTML='<span class="crop">'+c.e+'</span><span class="tag">pick</span>';
+      } else {
+        el.className="cell growing"; el.style.removeProperty("--glow");
+        const p=Math.max(0,Math.min(1,(now-cell.start)/(cell.dur||1)))*100;
+        el.innerHTML='<span class="crop">'+c.e+'</span><div class="bar"><i style="width:'+p.toFixed(0)+'%"></i></div>';
+      }
+    }
+  }
+
+  function topStats(){
+    $("#money").textContent=fmt(state.money);
+    $("#earned").textContent=fmt(state.earned);
+    let cc=0; for(const k in state.harvest) cc+=state.harvest[k];
+    $("#cropCount").textContent=fmt(cc);
+  }
+  function selBar(){
+    const c=CROP[state.sel];
+    $("#selFace").textContent=c.e; $("#selName").textContent=c.name;
+    $("#selCount").textContent=fmt(state.seeds[state.sel]||0);
+    $("#selDetail").textContent="grows in "+Math.ceil(growMs(state.sel)/1000)+"s • sells for 🪙"+sellValue(state.sel)+" each";
+  }
+  function boostBar(){
+    const bb=$("#boostBar"); let h="";
+    if(Date.now()<state.boost.doubleUntil){ const s=Math.ceil((state.boost.doubleUntil-Date.now())/1000); h+='<span class="boostchip">💰 Double coins '+s+'s</span>'; }
+    if(state.boost.lucky) h+='<span class="boostchip">🍀 Lucky harvest ready</span>';
+    if(state.up.farmhand) h+='<span class="boostchip">🧑‍🌾 Auto-harvest on</span>';
+    if(state.up.autoplant) h+='<span class="boostchip">🔁 Auto-replant on</span>';
+    if(state.up.mastertrader) h+='<span class="boostchip">💹 Auto-sell on</span>';
+    bb.innerHTML=h;
+  }
+
+  function seedBagView(){
+    const owned=CROPS.filter(c=>(state.seeds[c.id]||0)>0);
+    if(owned.length===0){ seedBag.innerHTML='<div class="empty-note">No seeds! Buy some in the Seeds shop.</div>'; return; }
+    seedBag.innerHTML = owned.map(c=>(
+      '<div class="invcell '+(state.sel===c.id?'on':'')+'" data-seed="'+c.id+'">'+
+        '<div class="f">'+c.e+'</div><div class="n">'+c.name+'</div><div class="c">'+fmt(state.seeds[c.id])+'</div></div>'
+    )).join("");
+  }
+  function decorView(){
+    const owned=DECOR.filter(d=>state.decor[d.id]);
+    decoStrip.innerHTML = owned.length? owned.map(d=>'<span class="deco" title="'+d.name+' — '+d.note+'">'+d.e+'</span>').join("")
+      : '<span class="empty-note">No decorations yet — check the Goodies tab.</span>';
+  }
+  function crateView(){
+    // show one slot per harvested crop, in the game's crop order, with stack counts
+    const have=CROPS.filter(c=>(state.harvest[c.id]||0)>0);
+    if(have.length===0){
+      // a few empty slots so it reads as an inventory even when empty
+      crateEl.innerHTML = Array.from({length:6},()=>'<div class="slot blank"></div>').join("");
+      $("#crateHint").textContent = "Empty for now — harvest some crops and they'll stack up here.";
+      return;
+    }
+    let total=0, value=0;
+    crateEl.innerHTML = have.map(c=>{
+      const q=state.harvest[c.id]; total+=q; value+=q*sellValue(c.id);
+      return '<div class="slot" data-crate="'+c.id+'" title="'+c.name+' — sell all '+q+' for 🪙'+fmt(q*sellValue(c.id))+'">'+
+        '<span class="px">🪙'+sellValue(c.id)+'</span>'+
+        '<span class="item">'+c.e+'</span>'+
+        '<span class="qty">'+fmt(q)+'</span></div>';
+    }).join("");
+    $("#crateHint").textContent = total+" crops in the crate · worth 🪙"+fmt(value)+" total";
+  }
+  function sellOne(id){
+    const q=state.harvest[id]||0;
+    if(q<=0) return;
+    const money=q*sellValue(id);
+    state.money+=money; state.earned+=money; delete state.harvest[id];
+    toast("Sold "+q+" "+CROP[id].name+" for 🪙"+fmt(money)+"!","gold");
+    refresh();
+  }
+
+  function shopView(){
+    let h="";
+    if(activeTab==="seeds"){
+      h += CROPS.map(c=>{
+        const yld = cropYield(c.id,false);
+        return '<div class="row"><div class="face">'+c.e+'</div><div class="info">'+
+          '<div class="name">'+c.name+'</div>'+
+          '<div class="sub"><span class="pill">pack of '+c.size+'</span><span class="pill">grow '+Math.ceil(growMs(c.id)/1000)+'s</span>'+
+          '<span class="pill">sell 🪙'+sellValue(c.id)+'</span>'+(yld>1?'<span class="pill">x'+yld+' yield</span>':'')+'</div></div>'+
+          '<button class="buy" data-buyseed="'+c.id+'" '+(state.money<c.cost?'disabled':'')+'>🪙'+fmt(c.cost)+'</button></div>';
+      }).join("");
+    } else if(activeTab==="upgrades"){
+      h += levelRow("fert","⚡","Fertilizer","makes crops grow 12% faster each level",UP_FERT,state.up.fert);
+      h += levelRow("yield","🧺","Golden Harvest","+20% crops per pick each level",UP_YIELD,state.up.yield);
+      h += levelRow("market","🤝","Market Deals","+15% sell price each level",UP_MARKET,state.up.market);
+      h += levelRow("sprink","💦","Sprinklers","+10% grow speed each level",UP_SPRINK,state.up.sprink);
+      h += oneRow("farmhand","🧑‍🌾","Farmhand","auto-harvests crops the moment they're ripe",ONE.farmhand);
+      h += oneRow("autoplant","🔁","Auto-Planter","replants the same seed after each harvest",ONE.autoplant);
+      h += oneRow("mastertrader","💹","Master Trader","auto-sells every crop the second it's picked",ONE.mastertrader);
+    } else {
+      h += '<div class="sub" style="font-weight:800;color:var(--ink-soft);margin:2px 2px 0;">Decorations & Pets (one-time)</div>';
+      h += DECOR.map(d=>{
+        const owned=state.decor[d.id];
+        return '<div class="row '+(owned?'locked':'')+'"><div class="face">'+d.e+'</div><div class="info">'+
+          '<div class="name">'+d.name+'</div><div class="sub">'+d.note+'</div></div>'+
+          (owned?'<button class="buy owned" disabled>owned</button>':
+          '<button class="buy" data-buydecor="'+d.id+'" '+(state.money<d.cost?'disabled':'')+'>🪙'+fmt(d.cost)+'</button>')+'</div>';
+      }).join("");
+      h += '<div class="sub" style="font-weight:800;color:var(--ink-soft);margin:8px 2px 0;">Boosters (use any time)</div>';
+      h += BOOST.map(b=>(
+        '<div class="row"><div class="face">'+b.e+'</div><div class="info">'+
+          '<div class="name">'+b.name+'</div><div class="sub">'+b.note+'</div></div>'+
+          '<button class="buy sub" data-useboost="'+b.id+'" '+(state.money<b.cost?'disabled':'')+'>🪙'+fmt(b.cost)+'</button></div>'
+      )).join("");
+    }
+    shopBody.innerHTML=h;
+  }
+  function levelRow(key,e,name,desc,arr,lvl){
+    const maxed=lvl>=arr.length;
+    const cost=maxed?0:arr[lvl];
+    return '<div class="row"><div class="face">'+e+'</div><div class="info">'+
+      '<div class="name">'+name+' <span style="color:var(--ink-soft);font-weight:700;">Lv '+lvl+'/'+arr.length+'</span></div>'+
+      '<div class="sub">'+desc+'</div></div>'+
+      (maxed?'<button class="buy owned" disabled>MAX</button>':
+      '<button class="buy" data-buyup="'+key+'" '+(state.money<cost?'disabled':'')+'>🪙'+fmt(cost)+'</button>')+'</div>';
+  }
+  function oneRow(key,e,name,desc,cost){
+    const owned=state.up[key];
+    return '<div class="row '+(owned?'locked':'')+'"><div class="face">'+e+'</div><div class="info">'+
+      '<div class="name">'+name+'</div><div class="sub">'+desc+'</div></div>'+
+      (owned?'<button class="buy owned" disabled>owned</button>':
+      '<button class="buy" data-buyup="'+key+'" '+(state.money<cost?'disabled':'')+'>🪙'+fmt(cost)+'</button>')+'</div>';
+  }
+
+  function refresh(){ topStats(); selBar(); boostBar(); crateView(); seedBagView(); decorView(); shopView(); save(); }
+
+  /* ---------- GAME LOOP ---------- */
+  function tick(){
+    const now=Date.now();
+    let changed=false, autoMoney=0, autoCount=0;
+    for(let i=0;i<CELLS;i++){
+      const cell=state.cells[i];
+      if(cell.crop && !cell.ready && now>=cell.end){
+        cell.ready=true; changed=true;
+        if(state.up.farmhand){
+          const before=state.money;
+          const amt=harvestCell(i,false);
+          autoCount+=amt; autoMoney+=(state.money-before);
+        }
+      }
+    }
+    // farm dog: every ~14s digs up a few coins (scales gently with earnings)
+    if(state.decor.dog){
+      state.dogTick=(state.dogTick||0)+250;
+      if(state.dogTick>=14000){
+        state.dogTick=0;
+        const find=Math.max(8, Math.floor(state.earned*0.01)+12);
+        state.money+=find; state.earned+=find; changed=true;
+        toast("🐕 Your dog dug up 🪙"+fmt(find)+"!","good");
+      }
+    }
+    paintGrid();
+    if(changed){
+      topStats(); boostBar(); save();
+      if(state.up.farmhand && autoCount>0){ seedBagView(); crateView(); }
+    }
+  }
+
+  /* ---------- EVENTS ---------- */
+  gridEl.addEventListener("click", e=>{
+    const t=e.target.closest(".cell"); if(!t) return;
+    const i=+t.dataset.i, cell=state.cells[i];
+    if(cell.ready){ harvestCell(i, state.boost.lucky); if(state.boost.lucky) state.boost.lucky=false; refresh(); }
+    else if(!cell.crop){
+      if(plantCell(i,state.sel)) refresh();
+      else toast("You're out of "+CROP[state.sel].name+" seeds.","bad");
+    }
+  });
+  seedBag.addEventListener("click", e=>{ const t=e.target.closest("[data-seed]"); if(t) selectSeed(t.dataset.seed); });
+  crateEl.addEventListener("click", e=>{ const t=e.target.closest("[data-crate]"); if(t) sellOne(t.dataset.crate); });
+  shopBody.addEventListener("click", e=>{
+    const b=e.target.closest("button"); if(!b) return;
+    if(b.dataset.buyseed) buySeed(b.dataset.buyseed);
+    else if(b.dataset.buyup) buyUpgrade(b.dataset.buyup);
+    else if(b.dataset.buydecor) buyDecor(b.dataset.buydecor);
+    else if(b.dataset.useboost) useBoost(b.dataset.useboost);
+  });
+  document.querySelectorAll(".tab").forEach(tab=>{
+    tab.addEventListener("click",()=>{
+      document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+      tab.classList.add("on"); activeTab=tab.dataset.tab; shopView();
+    });
+  });
+  $("#plantAll").addEventListener("click",plantAll);
+  $("#harvestAll").addEventListener("click",harvestAll);
+  $("#sellAll").addEventListener("click",sellAll);
+  $("#resetBtn").addEventListener("click",()=>{
+    if(confirm("Start a brand new farm? This wipes your coins, seeds and upgrades.")){
+      state=freshState(); buildGrid(); refresh(); paintGrid(); toast("Fresh farm! Good luck. 🌱","good");
+    }
+  });
+
+  let tn=0;
+  function toast(msg,kind){
+    const w=$("#toasts"); const el=document.createElement("div");
+    el.className="toast "+(kind||""); el.textContent=msg; w.appendChild(el);
+    const id=++tn; setTimeout(()=>{ el.remove(); },2100);
+  }
+
+  /* ---------- BOOT ---------- */
+  (async function init(){
+    state=freshState();
+    const loaded=await load();
+    buildGrid(); refresh(); paintGrid();
+    if(!loaded) toast("Welcome! You start with 144 wheat seeds. 🌾","good");
+    setInterval(tick,250);
+  })();
+})();
+</script>
+</body>
+</html>
